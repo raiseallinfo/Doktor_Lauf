@@ -251,8 +251,8 @@ config = {
     <title>Dr. Paul Runner - Auf der Suche nach dem Geschenk</title>
     <meta charset="UTF-8">
     <meta http-equiv="X-UA-Compatible" content="IE=edge">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="viewport" content="height=device-height, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes"/>
 
@@ -343,7 +343,51 @@ config = {
 
     <script src="https://pygame-web.github.io/archives/0.9//browserfs.min.js"></script>
 
-</head>
+<style>html,body,canvas{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;overscroll-behavior:none}canvas{image-rendering:crisp-edges;image-rendering:pixelated}</style><script>// Musik fuer Dr. Paul Runner: direkt ueber Web Audio (sauberer Klang, nahtlose Schleifen)
+window.DLMusik = (function () {
+  var ctx = null, puffer = {}, wunsch = {}, quelle = {}, regler = {}, laut = {};
+  function C() {
+    if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)();
+    return ctx;
+  }
+  function freischalten() {
+    try { C(); if (ctx.state !== "running") ctx.resume(); } catch (e) {}
+  }
+  ["pointerdown", "touchend", "click", "keydown"].forEach(function (ev) {
+    window.addEventListener(ev, freischalten, true);
+  });
+  function anhalten(n, merken) {
+    if (quelle[n]) { try { quelle[n].stop(); } catch (e) {} delete quelle[n]; }
+    if (!merken) delete wunsch[n];
+  }
+  function starten(n) {
+    var w = wunsch[n];
+    if (!w || !puffer[n]) return;
+    anhalten(n, true);
+    var c = C(), s = c.createBufferSource(), g = c.createGain();
+    s.buffer = puffer[n];
+    s.loop = w.schleife;
+    if (w.schleife && w.dauer && w.dauer < puffer[n].duration) { s.loopStart = 0; s.loopEnd = w.dauer; }
+    g.gain.value = (n in laut) ? laut[n] : 1;
+    s.connect(g); g.connect(c.destination);
+    s.onended = function () { if (quelle[n] === s) { delete quelle[n]; delete wunsch[n]; } };
+    s.start(0);
+    quelle[n] = s; regler[n] = g;
+  }
+  return {
+    load: function (n, b64, dauer) {
+      var bin = atob(b64), a = new Uint8Array(bin.length);
+      for (var i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i);
+      C().decodeAudioData(a.buffer, function (b) { puffer[n] = b; starten(n); },
+        function (e) { console.log("DLMusik Fehler", n, e); });
+    },
+    play: function (n, schleife, dauer) { wunsch[n] = { schleife: !!schleife, dauer: dauer }; freischalten(); starten(n); },
+    stop: function (n) { anhalten(n, false); },
+    vol: function (n, v) { laut[n] = v; if (regler[n]) regler[n].gain.value = v; },
+    info: function () { return JSON.stringify({ rate: ctx && ctx.sampleRate, state: ctx && ctx.state, geladen: Object.keys(puffer), laeuft: Object.keys(quelle) }); }
+  };
+})();
+</script></head>
 
 <body>
 
